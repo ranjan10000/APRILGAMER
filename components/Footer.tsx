@@ -29,6 +29,9 @@ export default async function Footer() {
           <Link href="/contact" className="hover:text-cyan-600 dark:hover:text-cyan-400 transition">
             Contact
           </Link>
+             <Link href="/blog" className="hover:text-cyan-600 dark:hover:text-cyan-400 transition">
+            Blog
+          </Link>
         </div>
         
       </div>

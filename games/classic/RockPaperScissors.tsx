@@ -1,54 +1,79 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Hand, Scissors, FileText, RotateCcw } from "lucide-react";
-import { sfx, unlockAudio } from "@/libs/audio"; // 👈 ஆடியோ இம்போர்ட்
+import { useState, useEffect, useRef } from "react";
+import { Hand, Scissors, FileText, RotateCcw, Trophy } from "lucide-react";
+import { sfx, unlockAudio } from "@/libs/audio";
+import { useLocalStorage } from "@/components/useLocalStorage";
 
-type Choice = "rock" | "paper" | "scissors" | null;
+type Pick = "rock" | "paper" | "scissors";
+type Choice = Pick | null;
+
+const CHOICES: Pick[] = ["rock", "paper", "scissors"];
+const BEST_OF_OPTIONS = [1, 3, 5, 7];
 
 export default function RockPaperScissors() {
-  const [playerChoice, setPlayerChoice] = useState<Choice>(null);
-  const [computerChoice, setComputerChoice] = useState<Choice>(null);
-  const [result, setResult] = useState<string>("");
-  const [playerScore, setPlayerScore] = useState(0);
-  const [computerScore, setComputerScore] = useState(0);
-  
+  // Persisted data (survives refresh)
+  const [playerScore, setPlayerScore] = useLocalStorage("rps-player-score", 0);
+  const [computerScore, setComputerScore] = useLocalStorage("rps-computer-score", 0);
+  const [playerChoice, setPlayerChoice] = useLocalStorage<Choice>("rps-player-choice", null);
+  const [computerChoice, setComputerChoice] = useLocalStorage<Choice>("rps-computer-choice", null);
+  const [result, setResult] = useLocalStorage<string>("rps-result", "");
+  const [bestOf, setBestOf] = useLocalStorage("rps-best-of", 3);
+
+  // Temporary state (not saved)
   const [isFlipping, setIsFlipping] = useState(false);
   const [flipChoice, setFlipChoice] = useState<Choice>("rock");
 
-  const choices: Choice[] = ["rock", "paper", "scissors"];
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Wins needed to take the match: best of 3 -> 2, best of 5 -> 3, etc.
+  const winsNeeded = Math.ceil(bestOf / 2);
+
+  // Derived from scores, so it survives refresh automatically
+  const matchWinner: "player" | "computer" | null =
+    playerScore >= winsNeeded ? "player" : computerScore >= winsNeeded ? "computer" : null;
+
+  const roundsPlayed = playerScore + computerScore;
+  const currentRound = Math.min(roundsPlayed + 1, bestOf);
+  // Can only change the match length before the first round of a match
+  const canChangeBestOf = roundsPlayed === 0 && !isFlipping;
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (isFlipping) {
-      interval = setInterval(() => {
-        setFlipChoice(choices[Math.floor(Math.random() * 3)]);
-      }, 100);
-    }
+    if (!isFlipping) return;
+    const interval = setInterval(() => {
+      setFlipChoice(CHOICES[Math.floor(Math.random() * 3)]);
+    }, 100);
     return () => clearInterval(interval);
   }, [isFlipping]);
 
-  const playGame = (player: Choice) => {
-    if (!player || isFlipping) return;
-    
-    unlockAudio(); // 👈 முதல் கிளிக்குக்கு ஆடியோவை ஆன் பண்ணு
+  // Clear timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    };
+  }, []);
+
+  const playGame = (player: Pick) => {
+    if (isFlipping || matchWinner) return;
+
+    unlockAudio();
 
     setPlayerChoice(player);
     setComputerChoice(null);
     setResult("");
     setIsFlipping(true);
 
-    // 👇 ஷஃபிள் ஆரம்பிக்கும் போது ஒரு 'மூவ்' சவுண்ட்
     sfx.move();
 
-    setTimeout(() => {
-      const computer = choices[Math.floor(Math.random() * 3)];
+    timeoutRef.current = setTimeout(() => {
+      const computer = CHOICES[Math.floor(Math.random() * 3)];
       setComputerChoice(computer);
       setIsFlipping(false);
 
       if (player === computer) {
+        // Tie: round is replayed, no point given
         setResult("It's a tie!");
-        sfx.lock(); // டிரா ஆனா ஒரு சின்ன க்ளிக் சவுண்ட்
+        sfx.lock();
       } else if (
         (player === "rock" && computer === "scissors") ||
         (player === "paper" && computer === "rock") ||
@@ -56,16 +81,17 @@ export default function RockPaperScissors() {
       ) {
         setResult("You win!");
         setPlayerScore((prev) => prev + 1);
-        sfx.win(); // 👈 வின்னிங் சவுண்ட்
+        sfx.win();
       } else {
         setResult("Computer wins!");
         setComputerScore((prev) => prev + 1);
-        sfx.lose(); // 👈 தோல்வி சவுண்ட்
+        sfx.lose();
       }
     }, 1000);
   };
 
   const resetGame = () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
     setPlayerChoice(null);
     setComputerChoice(null);
     setResult("");
@@ -81,29 +107,78 @@ export default function RockPaperScissors() {
     return <div className="w-12 h-12 bg-gray-300 dark:bg-gray-700 rounded-full" />;
   };
 
+  const btnClass =
+    "flex flex-col items-center p-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition border border-gray-200 dark:border-gray-700";
+
   return (
-    <div className="w-full h-full flex flex-col items-center justify-center bg-white dark:bg-gray-900 text-gray-900 dark:text-white p-4 transition-colors">
-      
-      <div className="w-full max-w-md">
-        {/* ஸ்கோர் போர்டு */}
-        <div className="flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-4 rounded-xl mb-8 border border-gray-200 dark:border-gray-700">
+    <div className="w-full h-full flex flex-col items-center bg-white dark:bg-gray-900 text-gray-900 dark:text-white p-4 transition-colors overflow-y-auto">
+      {/* my-auto centers when there's room, and lets it scroll from the top when there isn't */}
+      <div className="w-full max-w-md my-auto pt-2">
+        {/* Match length selector */}
+        <div className="flex items-center justify-center gap-2 mb-4">
+          <span className="text-xs text-gray-500 font-bold tracking-wider mr-1">Best of</span>
+          {BEST_OF_OPTIONS.map((n) => (
+            <button
+              key={n}
+              disabled={!canChangeBestOf}
+              onClick={() => setBestOf(n)}
+              className={`w-9 h-9 rounded-lg text-sm font-bold border transition disabled:cursor-not-allowed ${
+                bestOf === n
+                  ? "bg-cyan-600 text-white border-cyan-600"
+                  : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+
+        {/* Score board */}
+        <div className="flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-4 rounded-xl mb-2 border border-gray-200 dark:border-gray-700">
           <div className="text-center">
             <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">You</p>
             <p className="text-3xl font-bold text-cyan-600 dark:text-cyan-400">{playerScore}</p>
           </div>
-          <div className="text-xl font-bold text-gray-400">VS</div>
+          <div className="text-center">
+            <div className="text-xl font-bold text-gray-400">VS</div>
+            <p className="text-xs text-gray-500 mt-1">
+              {matchWinner ? "Match over" : `Round ${currentRound} of ${bestOf}`}
+            </p>
+            <p className="text-xs text-gray-400">First to {winsNeeded}</p>
+          </div>
           <div className="text-center">
             <p className="text-xs text-gray-500 uppercase font-bold tracking-wider">Computer</p>
             <p className="text-3xl font-bold text-red-500">{computerScore}</p>
           </div>
         </div>
 
-        {/* கேம் ஏரியா */}
-        <div className="flex justify-between items-center mb-8 px-4">
-          
+        {/* Match result banner */}
+        <div className="min-h-[40px] mb-4 flex items-center justify-center">
+          {matchWinner && (
+            <div
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-sm ${
+                matchWinner === "player"
+                  ? "text-green-600 bg-green-50 dark:text-green-400 dark:bg-green-900/20"
+                  : "text-red-600 bg-red-50 dark:text-red-400 dark:bg-red-900/20"
+              }`}
+            >
+              <Trophy className="w-4 h-4" />
+              {matchWinner === "player"
+                ? `You won the match ${playerScore}-${computerScore}!`
+                : `Computer won the match ${computerScore}-${playerScore}`}
+            </div>
+          )}
+        </div>
+
+        {/* Game area */}
+        <div className="flex justify-between items-center mb-6 px-4">
           <div className="flex flex-col items-center gap-2">
             <div className="w-24 h-24 bg-gray-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center border-2 border-gray-200 dark:border-gray-700 shadow-inner">
-              {playerChoice ? getIcon(playerChoice) : <span className="text-4xl text-gray-300 dark:text-gray-600">?</span>}
+              {playerChoice ? (
+                getIcon(playerChoice)
+              ) : (
+                <span className="text-4xl text-gray-300 dark:text-gray-600">?</span>
+              )}
             </div>
             <span className="text-sm font-medium">You</span>
           </div>
@@ -112,18 +187,26 @@ export default function RockPaperScissors() {
             {isFlipping ? (
               <span className="text-sm text-cyan-500 animate-pulse font-bold">...</span>
             ) : result ? (
-              <span className={`px-2 py-1 rounded-lg text-sm text-center ${
-                result === "You win!" ? "text-green-500 bg-green-50 dark:bg-green-900/20" :
-                result === "Computer wins!" ? "text-red-500 bg-red-50 dark:bg-red-900/20" :
-                "text-gray-500 bg-gray-100 dark:bg-gray-800"
-              }`}>
+              <span
+                className={`px-2 py-1 rounded-lg text-sm text-center ${
+                  result === "You win!"
+                    ? "text-green-500 bg-green-50 dark:bg-green-900/20"
+                    : result === "Computer wins!"
+                    ? "text-red-500 bg-red-50 dark:bg-red-900/20"
+                    : "text-gray-500 bg-gray-100 dark:bg-gray-800"
+                }`}
+              >
                 {result}
               </span>
             ) : null}
           </div>
 
           <div className="flex flex-col items-center gap-2">
-            <div className={`w-24 h-24 bg-gray-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center border-2 border-gray-200 dark:border-gray-700 shadow-inner transition-all duration-100 ${isFlipping ? 'scale-105 border-cyan-400 dark:border-cyan-500' : ''}`}>
+            <div
+              className={`w-24 h-24 bg-gray-100 dark:bg-gray-800 rounded-2xl flex items-center justify-center border-2 border-gray-200 dark:border-gray-700 shadow-inner transition-all duration-100 ${
+                isFlipping ? "scale-105 border-cyan-400 dark:border-cyan-500" : ""
+              }`}
+            >
               {isFlipping ? (
                 getIcon(flipChoice)
               ) : computerChoice ? (
@@ -136,41 +219,48 @@ export default function RockPaperScissors() {
           </div>
         </div>
 
-        {/* பட்டன்கள் */}
-        <div className="flex justify-center gap-4 mb-8">
-          <button 
-            disabled={isFlipping}
-            onClick={() => playGame("rock")} 
-            className="flex flex-col items-center p-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition border border-gray-200 dark:border-gray-700"
+        {/* Buttons */}
+        <div className="flex justify-center gap-4 mb-6">
+          <button
+            disabled={isFlipping || !!matchWinner}
+            onClick={() => playGame("rock")}
+            className={btnClass}
           >
             <Hand className="w-8 h-8 text-orange-500 mb-2" />
             <span className="text-sm font-bold">Rock</span>
           </button>
-          
-          <button 
-            disabled={isFlipping}
-            onClick={() => playGame("paper")} 
-            className="flex flex-col items-center p-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition border border-gray-200 dark:border-gray-700"
+
+          <button
+            disabled={isFlipping || !!matchWinner}
+            onClick={() => playGame("paper")}
+            className={btnClass}
           >
             <FileText className="w-8 h-8 text-blue-500 mb-2" />
             <span className="text-sm font-bold">Paper</span>
           </button>
-          
-          <button 
-            disabled={isFlipping}
-            onClick={() => playGame("scissors")} 
-            className="flex flex-col items-center p-4 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition border border-gray-200 dark:border-gray-700"
+
+          <button
+            disabled={isFlipping || !!matchWinner}
+            onClick={() => playGame("scissors")}
+            className={btnClass}
           >
             <Scissors className="w-8 h-8 text-red-500 mb-2" />
             <span className="text-sm font-bold">Scissors</span>
           </button>
         </div>
 
-        {/* ரீசெட் பட்டன் */}
+        {/* Reset / New match */}
         <div className="flex justify-center">
-          <button onClick={resetGame} className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition">
+          <button
+            onClick={resetGame}
+            className={
+              matchWinner
+                ? "flex items-center gap-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-bold transition"
+                : "flex items-center gap-2 text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-300 transition"
+            }
+          >
             <RotateCcw className="w-4 h-4" />
-            Reset Score
+            {matchWinner ? "New Match" : "Reset Score"}
           </button>
         </div>
       </div>

@@ -6,7 +6,8 @@ import { blogPosts } from "@/libs/blogData";
 import { ArrowLeft, Calendar, User, Play } from "lucide-react";
 import type { Metadata } from "next";
 import ReactMarkdown from "react-markdown";
-
+import "../blog.css";
+import RelatedPosts from "../RelatedPosts";
 // 👇 1. SEO மெட்டாடேட்டா (OG Images உடன்)
 export async function generateMetadata({
   params,
@@ -91,6 +92,7 @@ async function BlogPostContent({
   };
 
   return (
+      <>
     <div className="max-w-3xl mx-auto px-4 py-16">
       
       {/* 👇 JSON-LD Script */}
@@ -150,6 +152,10 @@ async function BlogPostContent({
         <ReactMarkdown>{post.content}</ReactMarkdown>
       </div>
     </div>
+     <div className="px-4 pb-16">
+      <RelatedPosts currentSlug={post.slug} posts={blogPosts} />
+    </div>
+    </>
   );
 }
 

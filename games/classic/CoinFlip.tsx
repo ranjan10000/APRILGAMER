@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { RotateCcw, Coins, Crown, Star, Trash2, History } from "lucide-react";
 import { sfx, unlockAudio } from "@/libs/audio";
+import { useLocalStorage } from "@/components/useLocalStorage";
 
 type Choice = "heads" | "tails" | null;
 type Result = "heads" | "tails" | null;
@@ -12,17 +13,27 @@ type HistoryItem = {
   playerChoice: "heads" | "tails";
   result: "heads" | "tails";
   won: boolean;
-  timestamp: Date;
+  timestamp: number; // localStorage la Date string aagidum, so number
 };
+
+const MAX_HISTORY = 50;
 
 export default function CoinFlip() {
   const [playerChoice, setPlayerChoice] = useState<Choice>(null);
   const [result, setResult] = useState<Result>(null);
   const [isFlipping, setIsFlipping] = useState(false);
-  const [playerScore, setPlayerScore] = useState(0);
-  const [computerScore, setComputerScore] = useState(0);
   const [message, setMessage] = useState("");
-  const [history, setHistory] = useState<HistoryItem[]>([]);
+
+  // 👇 Refresh pannaalum pogaadha data
+  const [playerScore, setPlayerScore] = useLocalStorage("coinflip-player", 0);
+  const [computerScore, setComputerScore] = useLocalStorage(
+    "coinflip-computer",
+    0
+  );
+  const [history, setHistory] = useLocalStorage<HistoryItem[]>(
+    "coinflip-history",
+    []
+  );
 
   const flipCoin = (choice: "heads" | "tails") => {
     if (isFlipping) return;
@@ -37,7 +48,7 @@ export default function CoinFlip() {
     sfx.lock();
 
     setTimeout(() => {
-      const outcome: Result = Math.random() < 0.5 ? "heads" : "tails";
+      const outcome: "heads" | "tails" = Math.random() < 0.5 ? "heads" : "tails";
       setResult(outcome);
       setIsFlipping(false);
 
@@ -53,16 +64,15 @@ export default function CoinFlip() {
         sfx.lose();
       }
 
-      setHistory((prev) => [
-        {
-          id: Date.now(),
-          playerChoice: choice,
-          result: outcome as "heads" | "tails",
-          won,
-          timestamp: new Date(),
-        },
-        ...prev,
-      ]);
+      const newItem: HistoryItem = {
+        id: Date.now(),
+        playerChoice: choice,
+        result: outcome,
+        won,
+        timestamp: Date.now(),
+      };
+
+      setHistory((prev) => [newItem, ...prev].slice(0, MAX_HISTORY));
     }, 1500);
   };
 
@@ -125,23 +135,19 @@ export default function CoinFlip() {
     return <Coins className="w-24 h-24 text-gray-400 dark:text-gray-500" />;
   };
 
-  const formatTime = (date: Date) => {
-    return date.toLocaleTimeString("en-US", {
+  const formatTime = (ts: number) =>
+    new Date(ts).toLocaleTimeString("en-US", {
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
       hour12: true,
     });
-  };
 
   return (
-    <div className="w-full min-h-screen bg-white dark:bg-gray-900 text-gray-900 dark:text-white p-4 transition-colors">
-      {/* 🆕 SIDE-BY-SIDE GRID WRAPPER */}
+    <div className="w-full h-full overflow-y-auto bg-white dark:bg-gray-900 text-gray-900 dark:text-white p-4 transition-colors">
       <div className="w-full max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start py-4">
-        
         {/* ═══════════ LEFT: GAME ═══════════ */}
         <div className="w-full flex flex-col items-center">
-          
           {/* Score Board */}
           <div className="w-full flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-4 rounded-xl mb-6 border border-gray-200 dark:border-gray-700">
             <div className="text-center w-1/3">
@@ -228,7 +234,6 @@ export default function CoinFlip() {
         {/* ═══════════ RIGHT: HISTORY ═══════════ */}
         <div className="w-full lg:sticky lg:top-6">
           <div className="w-full bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-            
             {/* History Header */}
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
@@ -260,7 +265,7 @@ export default function CoinFlip() {
                 Start playing! 🎲
               </div>
             ) : (
-              <div className="max-h-[500px] overflow-y-auto space-y-2 pr-1">
+              <div className="max-h-[300px] lg:max-h-[500px] overflow-y-auto space-y-2 pr-1">
                 {history.map((item, index) => (
                   <div
                     key={item.id}

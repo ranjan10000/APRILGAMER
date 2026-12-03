@@ -2,15 +2,46 @@
 
 import dynamic from "next/dynamic";
 
-const ZombieFPS = dynamic(() => import("@/games/action/ZombieFPS"));
-const Game2048 = dynamic(() => import("@/games/puzzle/Game2048"));
-const TicTacToe = dynamic(() => import("@/games/classic/TicTacToe"));
-const RockPaperScissors = dynamic(() => import("@/games/classic/RockPaperScissors")); 
-const MemoryCardGame = dynamic(() => import("@/games/puzzle/MemoryCardGame"))
-const CoinFlip = dynamic(() => import("@/games/classic/CoinFlip"));
-const DiceRoll = dynamic(() => import("@/games/classic/DiceRoll"));
-const PongGame = dynamic(() => import("@/games/classic/PongGame"));
+function GameLoading() {
+  return (
+    <div className="flex h-full w-full items-center justify-center bg-white dark:bg-gray-900">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-cyan-600 border-t-transparent" />
+    </div>
+  );
+}
 
+const ZombieFPS = dynamic(() => import("@/games/action/ZombieFPS"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const Game2048 = dynamic(() => import("@/games/puzzle/Game2048"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const TicTacToe = dynamic(() => import("@/games/classic/TicTacToe"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const RockPaperScissors = dynamic(
+  () => import("@/games/classic/RockPaperScissors"),
+  { ssr: false, loading: GameLoading }
+);
+const MemoryCardGame = dynamic(() => import("@/games/puzzle/MemoryCardGame"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const CoinFlip = dynamic(() => import("@/games/classic/CoinFlip"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const DiceRoll = dynamic(() => import("@/games/classic/DiceRoll"), {
+  ssr: false,
+  loading: GameLoading,
+});
+const PongGame = dynamic(() => import("@/games/classic/PongGame"), {
+  ssr: false,
+  loading: GameLoading,
+});
 
 export default function GamePlayer({
   gameId,
@@ -23,7 +54,7 @@ export default function GamePlayer({
     switch (gameId) {
       case "zombie-fps":
         return <ZombieFPS />;
-      case "2048": // 
+      case "2048":
         return <Game2048 />;
       case "tic-tac-toe":
         return <TicTacToe />;
@@ -33,7 +64,7 @@ export default function GamePlayer({
         return <MemoryCardGame />;
       case "coin-flip":
         return <CoinFlip />;
-      case "dice-roll": 
+      case "dice-roll":
         return <DiceRoll />;
       case "pong-game":
         return <PongGame />;
@@ -47,8 +78,10 @@ export default function GamePlayer({
   };
 
   return (
-    // 👇 h-full, w-full கொடுத்து, absolute inset-0 மூலமா ஸ்க்ரீனை முழுசா பிடிக்கும்
-    <div className="absolute inset-0 w-full h-full bg-black overflow-hidden flex flex-col">
+    <div
+      className="absolute inset-0 w-full h-full bg-black overflow-hidden flex flex-col"
+      aria-label={title}
+    >
       {renderGame()}
     </div>
   );
