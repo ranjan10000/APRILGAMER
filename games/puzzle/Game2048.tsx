@@ -86,6 +86,7 @@ export default function Game2048() {
   const [score, setScore] = useLocalStorage("2048-score", 0);
   const [gameOver, setGameOver] = useLocalStorage("2048-game-over", false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
 
   const initGame = () => {
     let newBoard = getEmptyBoard();
@@ -171,9 +172,9 @@ export default function Game2048() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [move]);
 
-  // Touch swipe (mobile) - window level, capture mode
+  // Touch swipe (mobile) - only when the touch starts on the board
   useEffect(() => {
-    const el = containerRef.current;
+    const el = boardRef.current;
     if (!el) return;
 
     let start: { x: number; y: number } | null = null;
@@ -207,7 +208,7 @@ export default function Game2048() {
 
     const onMove = (e: TouchEvent) => {
       if (!start) return;
-      e.preventDefault(); // block scroll / pull-to-refresh
+      e.preventDefault(); // block scroll / pull-to-refresh while swiping on board
       if (handled) return;
       const t = e.touches[0];
       const dx = t.clientX - start.x;
@@ -258,7 +259,6 @@ export default function Game2048() {
   return (
     <div
       ref={containerRef}
-      style={{ touchAction: "none", WebkitUserSelect: "none", userSelect: "none" }}
       className="w-full h-full min-h-[100dvh] lg:min-h-0 flex flex-col lg:flex-row items-center justify-center bg-white dark:bg-gray-900 text-gray-900 dark:text-white p-4 transition-colors duration-300 gap-5 lg:gap-12 overflow-hidden"
     >
       {/* SCORE & CONTROLS */}
@@ -290,7 +290,15 @@ export default function Game2048() {
       </div>
 
       {/* GAME BOARD */}
-      <div className="relative bg-gray-200 dark:bg-gray-800 p-2 md:p-3 rounded-xl transition-colors duration-300 shadow-inner order-2 lg:order-1 shrink-0">
+      <div
+        ref={boardRef}
+        style={{
+          touchAction: "none",
+          WebkitUserSelect: "none",
+          userSelect: "none",
+        }}
+        className="relative bg-gray-200 dark:bg-gray-800 p-2 md:p-3 rounded-xl transition-colors duration-300 shadow-inner order-2 lg:order-1 shrink-0"
+      >
         <div className="grid grid-cols-4 gap-2 md:gap-3 w-[88vw] max-w-[400px] aspect-square">
           {board.map((row, r) =>
             row.map((val, c) => (
